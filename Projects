@@ -1,0 +1,342 @@
+1. Real-time Taxi/Transportation Telemetry (Streaming)
+
+Scenario: Real-time ingest of taxi GPS + trip events to power live dashboards and billing.
+Suggested dataset: NYC Taxi Trip Records (Kaggle / public).
+Pipeline type: Streaming (Kinesis/DataStreams → Kinesis Data Firehose → S3 / Redshift / DynamoDB)
+Functional requirements:
+
+Ingest GPS events at ~1000 events/sec via Kinesis Data Streams.
+
+Enrich events with lookup tables (zone mapping) using Lambda or DynamoDB.
+
+Persist raw events to S3 (partitioned by date/hour) and near-real-time cleaned view to Amazon Redshift (via Firehose).
+
+Real-time micro-billing calculation (per-trip) in DynamoDB for low-latency reads.
+
+Provide dashboards in QuickSight and a live map in a web UI.
+
+Monitoring: CloudWatch metrics + alarms for data lag, stream throttling, and delivery failures.
+
+Data retention policy and cost controls (lifecycle rules to Glacier/IA).
+
+2. Airline Flight Status & Delay Monitoring (Batch + Streaming)
+
+Scenario: Monitor flights and generate near-real-time delay alerts for operations.
+Suggested dataset: Airline On-Time Performance (Bureau of Transportation / Kaggle mirrors).
+Pipeline type: Hybrid (streaming event ingestion for current-day; nightly batch for historical backfill).
+Functional requirements:
+
+Stream live flight status updates via Kinesis or Kafka (simulated from dataset).
+
+Batch-load historical data daily into S3 (raw) and transform into analytics schema (Glue ETL).
+
+Build a Redshift OLAP layer for historical analytics; use materialized views for common queries.
+
+Real-time alerting Lambda that triggers SNS/SQS when delay thresholds exceeded.
+
+Data quality checks (Glue, Deequ-style checks) and automatic quarantine of bad records.
+
+Schema registry (Glue Data Catalog) and Glue Crawlers for metadata.
+
+3. E-commerce Clickstream & Sessionization (Streaming + ELT)
+
+Scenario: Capture website clickstream, sessionize, and build behavioral tables for product teams.
+Suggested dataset: Online Retail II or synthetic clickstream (Kaggle).
+Pipeline type: Streaming (Kinesis Firehose → S3) + ELT (Athena / Redshift Spectrum)
+Functional requirements:
+
+High-throughput clickstream capture into Kinesis Firehose into S3 (Parquet).
+
+Job (Glue or Databricks) to sessionize events (30-min inactivity rule) and write session tables.
+
+Partitioned Parquet layout for Athena/Redshift Spectrum queries.
+
+Provide near-real-time materialized view for last-hour active users.
+
+Implement GDPR-friendly PII masking at ingest stage.
+
+Cost: compact files and use partition projection to reduce Athena cost.
+
+4. Retail Inventory Reconciliation (Batch ETL)
+
+Scenario: Daily ETL to reconcile POS sales with warehouse inventory, flag discrepancies.
+Suggested dataset: Retail Transaction Data (Kaggle retail datasets).
+Pipeline type: Batch ETL (S3 → Glue ETL → Redshift)
+Functional requirements:
+
+Ingest POS batches from SFTP/S3 into raw zone.
+
+ETL jobs to normalize SKUs, aggregate daily sales, and update inventory snapshot.
+
+Generate discrepancy reports and push to S3 + email via SNS.
+
+Audit logging of transformations and lineage (Glue Data Catalog).
+
+Retry semantics, idempotency, and job orchestration via Step Functions / MWAA (Airflow).
+
+Role-based access, and RBAC for BI tables.
+
+5. IoT Sensor Telemetry for Manufacturing (Streaming + Time-Series)
+
+Scenario: High-frequency sensor ingestion to detect anomaly patterns in machine telemetry (no ML, just aggregation & alerting).
+Suggested dataset: Industrial sensor / Predictive maintenance public datasets (Kaggle).
+Pipeline type: Streaming (Kinesis → Timestream / S3)
+Functional requirements:
+
+Ingest thousands of sensor points/sec; store raw in S3 and aggregated metrics in Timestream.
+
+Compute rolling aggregates (1min/5min) with Kinesis Data Analytics or Lambda.
+
+Trigger alerts if sensor metric breaches thresholds via EventBridge → SNS.
+
+Retention policy: raw long-term in S3; summarized metrics in Timestream for 90 days.
+
+Implement schema validation and backpressure handling.
+
+6. Financial Trades Settlement Pipeline (Batch + ELT)
+
+Scenario: End-of-day trades reconciliation and settlement ledger for financial institution.
+Suggested dataset: Stock trades / simulated trades data (public trading datasets).
+Pipeline type: Batch ELT (S3 → Redshift / Databricks)
+Functional requirements:
+
+Ingest trade files from brokers via SFTP into S3 raw zone.
+
+ELT in Databricks or Redshift: normalize trades, compute P&L, and produce settlement files.
+
+Strong audit trails: transaction-level lineage, checksums, and signatures.
+
+SLA: settlement report generated within N hours of market close.
+
+Encryption at rest + in transit and strict IAM policies.
+
+7. Log Analytics & Security Monitoring (Streaming)
+
+Scenario: Centralize application & security logs, provide real-time detection of suspicious activity.
+Suggested dataset: Web server logs / SIEM datasets (Kaggle web logs).
+Pipeline type: Streaming (Kinesis/Firehose → OpenSearch / S3)
+Functional requirements:
+
+Collect logs via fluent-bit / firehose; index to OpenSearch for near-real-time search and alerting.
+
+Batch-archive to S3 for long-term forensic needs.
+
+Implement dashboards in Kibana/OpenSearch Dashboards.
+
+Alerting rules for unusual access patterns (EventBridge/SNS).
+
+Role separation: security analysts vs engineers.
+
+Retention and tiering policy to keep costs manageable.
+
+8. Real-time Fraud Detection Feed (Rule-based, Streaming)
+
+Scenario: Apply deterministic fraud rules on card transactions and block or flag suspicious ones (no ML).
+Suggested dataset: Credit card transactions dataset (Kaggle credit card fraud dataset used only for feature generation; rules are deterministic).
+Pipeline type: Streaming (Kinesis → Lambda rules → DynamoDB / S3)
+Functional requirements:
+
+Real-time ingestion of transaction stream and evaluation against rule engine (Lambda or Flink).
+
+Maintain user risk profiles in DynamoDB; update in real time.
+
+If flagged, emit blocking instruction/notify downstream systems via SNS/SQS.
+
+Logging for every decision (audit) and offline reconciliation daily.
+
+Support rule updates without downtime (feature flags + versioned rules store).
+
+9. Ad Impressions & Billing Pipeline (High-throughput ETL)
+
+Scenario: Count impressions/clicks per campaign for billing and reconciliation.
+Suggested dataset: Ad click/impression logs (Kaggle/campaign datasets).
+Pipeline type: Streaming for ingestion + daily batch aggregation (ELT)
+Functional requirements:
+
+Capture impression events at high throughput; deduplicate using event IDs.
+
+Daily rollups (campaign, region, publisher) and export invoices.
+
+Reconciliation job comparing publisher-reported vs internal counts.
+
+Support late-arriving events and windowed aggregation semantics.
+
+Provide export API (API Gateway + Lambda) for partners to fetch invoice data.
+
+10. Healthcare Claims Processing (Batch ETL with Data Governance)
+
+Scenario: Process medical claims, apply business rules, route to pay/no-pay queues.
+Suggested dataset: Medical claims datasets (de-identified) (Kaggle med datasets).
+Pipeline type: Batch ETL (S3 → Glue → RDS/Redshift)
+Functional requirements:
+
+Secure ingestion of claims (PHI-safe: encryption, access controls).
+
+Apply validation & rules (coding correctness, duplicate claims).
+
+Route accepted claims to payer queue; rejections to manual review.
+
+Comprehensive audit trail and explainable transformation logs.
+
+Data retention & compliance (HIPAA-like controls), tokenization of PII.
+
+11. Online Food Delivery Order Pipeline (Event-driven)
+
+Scenario: End-to-end pipeline for order placement → kitchen → delivery tracking.
+Suggested dataset: Food delivery / orders datasets (Kaggle).
+Pipeline type: Event-driven streaming + state store (DynamoDB)
+Functional requirements:
+
+Events: order_placed, restaurant_confirmed, food_ready, pickup, delivered.
+
+Use EventBridge or SNS/SQS to decouple services; store order state in DynamoDB.
+
+Near-real-time UI for customers and drivers via API Gateway + WebSockets.
+
+Analytics ETL job to compute delivery times, peak hours, and SLA breaches.
+
+Support idempotency and transactional guarantees for critical steps.
+
+12. Telecom CDR (Call Detail Record) Pipeline (Batch + Stream)
+
+Scenario: Costing, rating, and billing of telecom CDRs in near real-time.
+Suggested dataset: CDR datasets (public telecom records or simulated on Kaggle).
+Pipeline type: Hybrid: stream for recent records; batch for settlements.
+Functional requirements:
+
+Ingest CDRs, enrich with tariff lookups, compute charges.
+
+Streaming low-latency pipeline for current-day balances; batch for monthly billing cycles.
+
+Ensure time-window correctness for roaming and cross-timezone calls.
+
+Handle re-rating when tariffs change (reprocess affected partitions).
+
+Generate regulatory reports and audit logs.
+
+13. Energy Consumption Metering (Time-series)
+
+Scenario: Collect household/plant metering data and provide daily/weekly aggregates.
+Suggested dataset: Household power consumption dataset (Kaggle).
+Pipeline type: Stream ingestion → Timestream / S3 + Databricks for nightly aggregates.
+Functional requirements:
+
+Ingest frequent meter readings and store raw + aggregated time-series.
+
+Nightly ETL to compute peak/off-peak charges and summaries.
+
+Provide REST APIs for consumers to fetch monthly bills.
+
+Anomaly detection via rule-based thresholds and alerts.
+
+Data partitioning strategy to support fast queries and low cost.
+
+14. Media Streaming Playbacks & Licensing (Streaming + ELT)
+
+Scenario: Track content plays for rights management and royalty calculations.
+Suggested dataset: Streaming media logs (Kaggle music/movie play logs).
+Pipeline type: Streaming ingest → S3 → Databricks/Redshift for ELT.
+Functional requirements:
+
+Capture play events (user, content, duration), dedupe and attribute plays.
+
+Daily aggregation per rights holder and generate royalty statements.
+
+Handle partial plays, offsets, and play completion rules.
+
+Maintain immutable raw zone for audit; expose aggregated tables for finance.
+
+15. Retail Promotions Effectiveness (Batch ETL, Databricks)
+
+Scenario: Join POS sales with promotion schedules to compute uplift and ROI.
+Suggested dataset: Retail sales + promotions datasets (Kaggle).
+Pipeline type: Batch ETL in Databricks (S3 → Delta Lake → Redshift/BI)
+Functional requirements:
+
+Ingest sales and promotions metadata; join to compute uplift metrics by period.
+
+Support backfill and slow-changing-dimensions (SCD Type 2) for promotions.
+
+Provide daily reports and exportable CSVs for marketing.
+
+Data validation to ensure promotion windows align with sales timestamps.
+
+16. Public Transport Ridership Analytics (Batch + Streaming)
+
+Scenario: Combine turnstile counts and mobile ticket scans to model ridership patterns.
+Suggested dataset: Transit ridership datasets (Kaggle / city open data).
+Pipeline type: Hybrid (streaming for live counts; batch for historical reprocessing)
+Functional requirements:
+
+Ingest turnstile logs continuously; reconcile with ticketing system batches.
+
+Clean and map station IDs, aggregate hourly/daily ridership.
+
+Provide forecast-ready datasets (no forecasting required in project).
+
+Report anomalies (sudden drops) via alerting pipeline.
+
+17. Supply Chain Shipment Tracking (Event-driven + ELT)
+
+Scenario: Track shipments from origin to destination — handoffs, status changes, SLA metrics.
+Suggested dataset: Shipping / logistics datasets (Kaggle).
+Pipeline type: Event-driven + nightly ELT for KPIs.
+Functional requirements:
+
+Ingest events at each handoff (warehouse, carrier) and update shipment state.
+
+Compute end-to-end transit times and SLA adherence.
+
+Provide endpoints for customers to query shipment status (API + caching in ElastiCache).
+
+Reconcile carrier-provided manifests (batch) with internal events.
+
+18. Price & Catalog Sync (Near-real-time ETL)
+
+Scenario: Consolidate supplier feeds and update e-commerce catalog and pricing in near-real time.
+Suggested dataset: Product catalogs / price datasets (Kaggle product datasets).
+Pipeline type: Streaming for price changes + batch for catalog sync.
+Functional requirements:
+
+Ingest supplier feeds (API / SFTP) and normalize product schemas.
+
+Real-time update of price indices and cache invalidation for storefronts.
+
+Versioned catalog snapshots and SCD handling for product metadata.
+
+Conflict resolution and business rules for overlapping offers.
+
+19. COVID-like Public Health Reporting Pipeline (Batch ETL + Dashboards)
+
+Scenario: Ingest case reports, lab results, hospitalizations and produce public health dashboards & reports.
+Suggested dataset: COVID-19 datasets or public health datasets (Kaggle).
+Pipeline type: Batch ETL with daily ingestion; Databricks for transformation.
+Functional requirements:
+
+Daily ingestion from multiple sources (CSV/APIs), unify schema and geo-mapping.
+
+ETL to compute incidence rates, moving averages, and region-level aggregates.
+
+Data lineage and provenance to show origin of every metric.
+
+Public dashboards (QuickSight) with role-based access for policymakers.
+
+Data privacy and de-identification controls.
+
+Common implementation components (for each project)
+
+Ingest: Kinesis Data Streams / Firehose, or S3 + SFTP for batch.
+
+Storage zones: Raw (S3), Clean/curated (Parquet/Delta in S3), Serving (Redshift / Athena / Timestream / DynamoDB).
+
+Compute: AWS Glue ETL, Databricks on AWS (for Delta Lake and interactive notebooks), Lambda for light transforms, Kinesis Data Analytics or Flink for streaming stateful transforms.
+
+Orchestration: Step Functions, Airflow (MWAA), or Databricks Jobs.
+
+Serving & BI: Amazon Redshift, Athena, QuickSight, OpenSearch.
+
+Monitoring & Observability: CloudWatch metrics/logs, EventBridge for events, SNS alerts, create SLOs for ingestion latency and completeness.
+
+Data governance: Glue Data Catalog, IAM policies, encryption (KMS), S3 lifecycle rules, and audit logs.
+
+Testing: Unit tests for ETL logic, integration tests with sample datasets, contract testing for schemas.
